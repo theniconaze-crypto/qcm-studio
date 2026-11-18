@@ -1259,7 +1259,13 @@ async function saveLogoSettings(a) { await saveData('logoSettings', a); }
 // Tous les formulaires asynchrones conservent leur contenu si la sauvegarde échoue.
 window.addEventListener('unhandledrejection', event => {
   event.preventDefault();
-  const message = lastSyncError || firebaseErrorMessage(event.reason || {});
+  // Trace complète dans la console (F12) pour identifier l'origine réelle de l'erreur
+  console.error('Promesse rejetée :', event.reason);
+  const r = event.reason || {};
+  const isFirebaseErr = typeof r.code === 'string' || /firebase|firestore/i.test(String(r.stack || r.message || ''));
+  const message = isFirebaseErr
+    ? (lastSyncError || firebaseErrorMessage(r))
+    : 'Erreur inattendue : ' + (r.message || String(r)) + ' (détails dans la console)';
   showToast(message);
 });
 function backgroundSync() {
