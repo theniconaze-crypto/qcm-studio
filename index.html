@@ -2558,7 +2558,9 @@ function generateShareLink() {
     generatorProfileId: currentProfile ? currentProfile.id : null,
     generatorRole: role,
     // Horodatage de génération, utilisé pour expirer le lien au bout de 24h
-    createdAt: Date.now()
+    createdAt: Date.now(),
+    // Identifiant unique du lien : permet de le rendre utilisable une seule fois
+    linkId: 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2,10)
   };
   const token = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
   const link = `${location.href.split('?')[0]}?token=${token}`;
@@ -2590,6 +2592,39 @@ function copyLink() {
 let remoteGeneratorProfileId = null; // profil (créateur/utilisateur) ayant généré le lien
 let remoteGeneratorRole = null;      // rôle de ce profil au moment de la génération
 
+// ─── Lien à usage unique ──────────────────────────────────────────────────────
+// Un lien ne peut plus être rouvert une fois le test terminé et les résultats envoyés.
+// Les anciens liens (sans linkId) reçoivent un identifiant dérivé du token lui-même.
+let remoteLinkId = null;
+function hashString(str) {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < str.length; i++) {
+    const c = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+const linkDoneKey = id => 'qcm_link_done_' + id;
+// ID de tentative déterministe : un seul résultat possible par lien, vérifiable côté cloud
+const linkAttemptId = id => 'a_lnk_' + id;
+function markLinkDone(id) { try { localStorage.setItem(linkDoneKey(id), String(Date.now())); } catch(e) {} }
+function isLinkDoneLocally(id) { try { return !!localStorage.getItem(linkDoneKey(id)); } catch(e) { return false; } }
+async function isLinkDoneInCloud(id) {
+  try {
+    const db = await fbReady();
+    const doc = await db.collection('attempts').doc(linkAttemptId(id)).get({ source: 'server' });
+    return doc.exists;
+  } catch(e) {
+    console.warn('Vérification du lien (cloud) impossible :', e);
+    return false; // on s'appuie alors sur la vérification locale
+  }
+}
+function setLinkUsedStatus() {
+  setRemoteStatus('Ce test a déjà été effectué et les résultats ont été envoyés. Ce lien n\'est plus utilisable.', true);
+}
+
 function checkTokenInURL() {
   const params = new URLSearchParams(location.search);
   const token = params.get('token');
@@ -2613,6 +2648,7 @@ function checkTokenInURL() {
     remoteMode = true;
     remoteConfig = { firebase: true };
     currentUsername = userName;
+    remoteLinkId = payload.linkId || ('l' + hashString(token));
     // Peut être absent sur d'anciens liens déjà générés avant cette correction :
     // dans ce cas le résultat ne remontera que pour l'admin, comme avant.
     remoteGeneratorProfileId = generatorProfileId || null;
@@ -2622,11 +2658,19 @@ function checkTokenInURL() {
     document.querySelector('.header').style.display = 'none';
     hide('viewLogin'); hide('viewApp');
 
+    // Lien déjà utilisé sur cet appareil ?
+    if (isLinkDoneLocally(remoteLinkId)) { setLinkUsedStatus(); return true; }
+
     // Charger les QCMs depuis Firebase pour trouver le bon
     setRemoteStatus('Chargement du QCM…');
     fbReady()
-      .then(() => fbReadCollection('qcms'))
+      .then(() => isLinkDoneInCloud(remoteLinkId))
+      .then(done => {
+        if (done) { markLinkDone(remoteLinkId); setLinkUsedStatus(); return null; }
+        return fbReadCollection('qcms');
+      })
       .then(qcms => {
+        if (!qcms) return;
         const qcm = qcms.find(q => q.id === qcmId);
         if (!qcm) { setRemoteStatus('QCM introuvable. Vérifiez le lien.', true); return; }
         currentQCM = qcm;
@@ -2748,7 +2792,7 @@ async function finishQuiz() {
     given: userAnswers[i] !== undefined ? userAnswers[i] : null
   }));
   const attempt = {
-    id: genAttemptId(),
+    id: (remoteMode && remoteLinkId) ? linkAttemptId(remoteLinkId) : genAttemptId(),
     qcmId:currentQCM.id, qcmTitle:currentQCM.title, score, correct, total,
     date:new Date().toLocaleDateString('fr-FR'), userName:currentUsername,
     // En direct : on rattache la tentative au profil actuellement connecté.
@@ -2785,6 +2829,8 @@ async function finishQuiz() {
       const attempts = getAttempts().filter(a => a.id !== attempt.id);
       attempts.push(attempt);
       await saveAttempts(attempts);
+      // Résultats bien envoyés : le lien est définitivement verrouillé
+      if (remoteLinkId) markLinkDone(remoteLinkId);
       if (statusEl) {
         statusEl.textContent = '✓ Résultats envoyés avec succès ! Vous pouvez fermer cette page.';
         statusEl.style.cssText = `font-size:13px;padding:10px 16px;border-radius:8px;background:var(--success-bg);color:var(--success-light);border:1px solid #1a4d30;margin-top:8px`;
