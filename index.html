@@ -98,6 +98,8 @@ textarea{resize:vertical;min-height:60px}
 .link-status.accepted{background:var(--success-bg);color:var(--success-light);border:1px solid #1a4d30}
 .link-status.refused{background:var(--danger-bg);color:var(--danger-light);border:1px solid #4d1f1f}
 .link-avatar{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0;background:var(--surface3);color:var(--text);border:1px solid var(--border2)}
+.last-login{font-size:11.5px;color:var(--text3);margin-top:4px;display:flex;align-items:center;gap:6px}
+.ll-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
 .req-group-title{font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin:18px 0 10px}
 
 /* Groupes créateur (checklist QCM par profil) */
@@ -1217,9 +1219,18 @@ function stageChanges(key, value) {
   localStorage.setItem(DATA_KEYS[key], JSON.stringify(value));
 }
 async function flushPending() {
-  const pending = pendingRead(), entries = Object.entries(pending);
-  if (!entries.length) return;
+  const pending = pendingRead(), all = Object.entries(pending);
+  if (!all.length) return;
   const db = await fbReady();
+  // Les liens (collection "links") sont envoyés dans un lot séparé, APRÈS le reste :
+  // si les règles Firestore refusent encore cette collection, cela ne bloque plus
+  // la création de comptes, de QCM, etc. Les liens restent alors en attente.
+  const isLink = ([, op]) => op.key === 'links';
+  const main = all.filter(e => !isLink(e)), linkOps = all.filter(isLink);
+  await commitEntries(db, main);
+  await commitEntries(db, linkOps);
+}
+async function commitEntries(db, entries) {
   for (let i = 0; i < entries.length; i += 400) {
     const group = entries.slice(i, i + 400), batch = db.batch();
     group.forEach(([path, op]) => {
@@ -1438,7 +1449,14 @@ async function checkProfileLogin() {
   const profile = getProfiles().find(p => p.role === pendingLoginRole && p.username === username && p.password === pw);
   if (profile) {
     hide('profileLoginModal');
-    login(pendingLoginRole, profile);
+    // Contrôle de dernière connexion (visible par l'admin dans l'onglet Profils).
+    // Enregistré en arrière-plan : un souci de synchronisation ne bloque jamais la connexion.
+    const profiles = getProfiles(), idx = profiles.findIndex(p => p.id === profile.id);
+    if (idx !== -1) {
+      profiles[idx] = { ...profiles[idx], lastLoginAt: new Date().toISOString(), loginCount: (profiles[idx].loginCount || 0) + 1 };
+      saveProfiles(profiles).catch(() => {});
+    }
+    login(pendingLoginRole, idx !== -1 ? profiles[idx] : profile);
   } else {
     show('profileLoginError');
   }
@@ -2116,6 +2134,7 @@ function renderProfiles() {
     const isCreator = p.role === 'creator';
     const badgeClass = isCreator ? 'badge-creator' : 'badge-user';
     const links = getLinks().filter(l => l.status === 'accepted');
+    const ll = lastLoginInfo(p);
     const rightsInfo = isCreator
       ? `Droit de créer, modifier et supprimer ses propres QCM · ${links.filter(l => l.creatorId === p.id).length} abonné(s)`
       : `Droit d'utilisation sur ${(p.allowedQcmIds||[]).length} QCM · lié à ${links.filter(l => l.userId === p.id).length} créateur(s)`;
@@ -2127,6 +2146,7 @@ function renderProfiles() {
           <span class="badge ${badgeClass}" style="font-size:10px">${isCreator ? 'Créateur' : 'Utilisateur'}</span>
         </div>
         <div style="font-size:12px;color:var(--text2)">${rightsInfo}</div>
+        <div class="last-login" title="${escapeHtml(ll.title)}"><span class="ll-dot" style="background:${ll.color}"></span>${ll.text}</div>
       </div>
       <div class="btn-group">
         <button class="btn btn-sm" onclick="openProfileModal('${p.id}')">
@@ -2140,6 +2160,19 @@ function renderProfiles() {
       </div>
     </div>`;
   }).join('');
+}
+
+// Dernière connexion : texte + couleur (vert < 7 j, orange < 30 j, rouge au-delà, gris si jamais)
+function lastLoginInfo(p) {
+  if (!p.lastLoginAt) return { text: 'Jamais connecté', color: 'var(--text3)', title: 'Aucune connexion enregistrée' };
+  const d = new Date(p.lastLoginAt), diff = Date.now() - d.getTime();
+  const min = Math.floor(diff / 60000), h = Math.floor(min / 60), days = Math.floor(h / 24);
+  const rel = min < 1 ? "à l'instant" : min < 60 ? `il y a ${min} min` : h < 24 ? `il y a ${h} h`
+            : days < 30 ? `il y a ${days} jour${days > 1 ? 's' : ''}` : `il y a ${Math.floor(days / 30)} mois`;
+  const abs = d.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+  const color = days < 7 ? 'var(--success-light)' : days < 30 ? 'var(--warning-light)' : 'var(--danger-light)';
+  const n = p.loginCount || 0;
+  return { text: `Dernière connexion : ${abs} (${rel})`, color, title: `${n} connexion${n > 1 ? 's' : ''} enregistrée${n > 1 ? 's' : ''}` };
 }
 
 function renderProfileQcmChecklist(selectedIds) {
