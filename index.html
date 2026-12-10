@@ -91,6 +91,14 @@ textarea{resize:vertical;min-height:60px}
 .btn-sm{padding:5px 10px;font-size:12px}
 .btn-group{display:flex;gap:8px;flex-wrap:wrap}
 .btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+/* Liens utilisateur ↔ créateur */
+.tab-count{background:var(--accent);color:#fff;border-radius:10px;font-size:10px;font-weight:700;padding:1px 6px;margin-left:4px;line-height:1.4}
+.link-status{font-size:11px;padding:3px 9px;border-radius:20px;font-weight:600;white-space:nowrap}
+.link-status.pending{background:var(--warning-bg);color:var(--warning-light);border:1px solid #4d3a0a}
+.link-status.accepted{background:var(--success-bg);color:var(--success-light);border:1px solid #1a4d30}
+.link-status.refused{background:var(--danger-bg);color:var(--danger-light);border:1px solid #4d1f1f}
+.link-avatar{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0;background:var(--surface3);color:var(--text);border:1px solid var(--border2)}
+.req-group-title{font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin:18px 0 10px}
 
 /* Groupes créateur (checklist QCM par profil) */
 .qcm-owner-group{border-bottom:1px solid var(--border);padding-bottom:6px;margin-bottom:6px}
@@ -523,6 +531,14 @@ body{background-image:radial-gradient(900px 500px at 100% 0%,rgba(13,204,242,.10
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
       Résultats partagés
     </button>
+    <button class="tab" id="tabCreators" onclick="goTab('creators')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+      Créateurs
+    </button>
+    <button class="tab" id="tabRequests" onclick="goTab('requests')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+      Demandes de lien <span id="requestsCountBadge" class="tab-count hidden">0</span>
+    </button>
     <button class="tab active" id="tabCreate" onclick="goTab('create')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
       Créer
@@ -578,6 +594,25 @@ body{background-image:radial-gradient(900px 500px at 100% 0%,rgba(13,204,242,.10
       </button>
     </div>
     <div id="sharedList"></div>
+  </div>
+
+  <!-- CRÉATEURS DISPONIBLES (utilisateur) -->
+  <div id="userCreators" class="hidden">
+    <div class="section-head" style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap">
+      <div><h2>Créateurs</h2><p>Abonnez-vous à un créateur pour accéder à ses QCM, une fois votre demande acceptée</p></div>
+      <button class="btn btn-sm" onclick="refreshLinks('creators')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg> Rafraîchir</button>
+    </div>
+    <input type="text" id="creatorSearch" placeholder="Rechercher un créateur…" oninput="renderCreatorsList()" style="margin-bottom:14px">
+    <div id="creatorsList"></div>
+  </div>
+
+  <!-- DEMANDES DE LIEN (créateur) -->
+  <div id="creatorRequests" class="hidden">
+    <div class="section-head" style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap">
+      <div><h2>Demandes de lien</h2><p>Utilisateurs qui souhaitent accéder à vos QCM</p></div>
+      <button class="btn btn-sm" onclick="refreshLinks('requests')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg> Rafraîchir</button>
+    </div>
+    <div id="requestsList"></div>
   </div>
 
   <!-- CREATE (admin / créateur) -->
@@ -870,6 +905,10 @@ body{background-image:radial-gradient(900px 500px at 100% 0%,rgba(13,204,242,.10
           </select>
         </div>
 
+        <div id="profileCreatorLinksBlock" style="margin-bottom:14px">
+          <label style="margin-bottom:8px">Créateurs associés <span style="color:var(--text3);font-weight:400">(l'utilisateur accède à tous les QCM de ces créateurs, y compris ceux créés plus tard)</span></label>
+          <div id="profileCreatorList" style="display:flex;flex-direction:column;gap:6px;max-height:180px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;padding:10px;background:var(--surface2)"></div>
+        </div>
         <div id="profileQcmRightsBlock">
           <label style="margin-bottom:8px">Droits d'utilisation des QCM <span style="color:var(--text3);font-weight:400">(QCM que ce profil pourra afficher et lancer)</span></label>
           <div id="profileQcmList" style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;padding:10px;background:var(--surface2)"></div>
@@ -1030,6 +1069,7 @@ const KEY_ATTEMPTS = 'qcm_studio_v2_attempts';
 const KEY_SCORE_SETTINGS = 'qcm_studio_v2_score_settings';
 const KEY_PROFILES = 'qcm_studio_v2_profiles';
 const KEY_SHARES   = 'qcm_studio_v2_shares';
+const KEY_LINKS    = 'qcm_studio_v2_links';     // liens (abonnements) utilisateur ↔ créateur
 const KEY_LOGO_SETTINGS = 'qcm_studio_v2_logo_settings';
 const KEY_FB_SNAP  = 'qcm_fb_snapshot_ids';     // ids connus côté cloud (pour suppressions)
 
@@ -1066,7 +1106,7 @@ function fbReady() {
 
 // Collections Firestore : 1 document par élément, contenu stocké en JSON
 // (évite les limites Firestore : tableaux imbriqués, valeurs undefined, 1 Mo par doc)
-const FB_COLLECTIONS = { qcms: 'qcms', attempts: 'attempts', profiles: 'profiles', shares: 'shares' };
+const FB_COLLECTIONS = { qcms: 'qcms', attempts: 'attempts', profiles: 'profiles', shares: 'shares', links: 'links' };
 const itemId = (it, i) => String((it && it.id) != null ? it.id : 'idx_' + i).replace(/\//g, '_');
 
 // Local helpers (toujours utilisés comme cache)
@@ -1086,6 +1126,8 @@ const localGetProfiles = () => { try { return JSON.parse(localStorage.getItem(KE
 const localSaveProfiles = a => localStorage.setItem(KEY_PROFILES, JSON.stringify(a));
 const localGetShares = () => { try { return JSON.parse(localStorage.getItem(KEY_SHARES)||'[]'); } catch(e){ return []; }};
 const localSaveShares = a => localStorage.setItem(KEY_SHARES, JSON.stringify(a));
+const localGetLinks = () => { try { return JSON.parse(localStorage.getItem(KEY_LINKS)||'[]'); } catch(e){ return []; }};
+const localSaveLinks = a => localStorage.setItem(KEY_LINKS, JSON.stringify(a));
 const localGetLogoSettings = () => {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY_LOGO_SETTINGS));
@@ -1111,12 +1153,14 @@ async function fbReadCollection(name) {
 }
 async function cloudRead() {
   const db = await fbReady();
-  const [qcms, attempts, profiles, shares, scoreDoc, logoDoc] = await Promise.all([
+  const [qcms, attempts, profiles, shares, links, scoreDoc, logoDoc] = await Promise.all([
     fbReadCollection('qcms'), fbReadCollection('attempts'), fbReadCollection('profiles'), fbReadCollection('shares'),
+    // Collection "links" : si les règles Firestore ne l'autorisent pas encore, on garde le cache local
+    fbReadCollection('links').catch(e => { console.warn('Lecture de la collection links impossible :', e); return localGetLinks(); }),
     db.collection('settings').doc('score').get({ source: 'server' }), db.collection('settings').doc('logo').get({ source: 'server' })
   ]);
   const parse = d => { try { return d.exists ? JSON.parse(d.data().json) : null; } catch(e) { return null; } };
-  return { qcms, attempts, profiles, shares, scoreSettings: parse(scoreDoc), logoSettings: parse(logoDoc) };
+  return { qcms, attempts, profiles, shares, links, scoreSettings: parse(scoreDoc), logoSettings: parse(logoDoc) };
 }
 function getSnapIds() { try { return JSON.parse(localStorage.getItem(KEY_FB_SNAP) || '{}'); } catch(e) { return {}; } }
 function setSnapIds(o) { localStorage.setItem(KEY_FB_SNAP, JSON.stringify(o)); }
@@ -1125,7 +1169,7 @@ function setSnapIds(o) { localStorage.setItem(KEY_FB_SNAP, JSON.stringify(o)); }
 const KEY_FB_PENDING = 'qcm_fb_pending_v1';
 let syncQueue = Promise.resolve(), lastSyncError = '', lastCloudSync = null;
 const DATA_KEYS = { qcms: KEY_QCMS, attempts: KEY_ATTEMPTS, profiles: KEY_PROFILES,
-  shares: KEY_SHARES, scoreSettings: KEY_SCORE_SETTINGS, logoSettings: KEY_LOGO_SETTINGS };
+  shares: KEY_SHARES, links: KEY_LINKS, scoreSettings: KEY_SCORE_SETTINGS, logoSettings: KEY_LOGO_SETTINGS };
 function pendingRead() {
   const raw = localStorage.getItem(KEY_FB_PENDING);
   if (!raw) return {};
@@ -1141,7 +1185,7 @@ function syncSerial(task) {
 }
 function firebaseErrorMessage(e) {
   const code = String(e.code || '');
-  if (code.includes('permission-denied')) return 'Firebase refuse l’accès. Vérifiez les règles Firestore des collections qcms, attempts, profiles, shares et settings.';
+  if (code.includes('permission-denied')) return 'Firebase refuse l’accès. Vérifiez les règles Firestore des collections qcms, attempts, profiles, shares, links et settings.';
   if (code.includes('operation-not-allowed') || code.includes('admin-restricted')) return 'Activez la connexion anonyme dans Firebase Authentication.';
   if (code.includes('unauthorized-domain')) return 'Ce domaine doit être autorisé dans Firebase Authentication.';
   if (code.includes('resource-exhausted')) return 'Quota Firebase atteint. Vérifiez les quotas du projet.';
@@ -1215,10 +1259,10 @@ async function syncFromCloud() {
       await flushPending();
       const record = mergePending(await cloudRead());
       localSaveQCMs(record.qcms); localSaveAttempts(record.attempts);
-      localSaveProfiles(record.profiles); localSaveShares(record.shares);
+      localSaveProfiles(record.profiles); localSaveShares(record.shares); localSaveLinks(record.links || []);
       if (record.scoreSettings) localSaveScoreSettings(record.scoreSettings);
       if (record.logoSettings) localSaveLogoSettings(record.logoSettings);
-      setSnapIds({ qcms: record.qcms.map(itemId), attempts: record.attempts.map(itemId), profiles: record.profiles.map(itemId), shares: record.shares.map(itemId) });
+      setSnapIds({ qcms: record.qcms.map(itemId), attempts: record.attempts.map(itemId), profiles: record.profiles.map(itemId), shares: record.shares.map(itemId), links: (record.links || []).map(itemId) });
       lastSyncError = ''; lastCloudSync = new Date();
       setCloudStatus(Object.keys(pendingRead()).length ? 'syncing' : 'synced', Object.keys(pendingRead()).length ? 'En attente' : 'Cloud ✓');
       applyLogoDisplay();
@@ -1248,12 +1292,14 @@ const getAttempts = () => localGetAttempts();
 const getScoreSettings = () => localGetScoreSettings();
 const getProfiles = () => localGetProfiles();
 const getShares = () => localGetShares();
+const getLinks = () => localGetLinks();
 const getLogoSettings = () => { const s = localGetLogoSettings(); if (!s.image) { s.image = DEFAULT_LOGO_SETTINGS.image; s.enabled = true; } return s; };
 async function saveData(key, value) { stageChanges(key, value); await pushToCloud(); }
 async function saveQCMs(a) { await saveData('qcms', a); }
 async function saveAttempts(a) { await saveData('attempts', a); }
 async function saveProfiles(a) { await saveData('profiles', a); }
 async function saveShares(a) { await saveData('shares', a); }
+async function saveLinks(a) { await saveData('links', a); }
 async function saveScoreSettings(a) { await saveData('scoreSettings', a); }
 async function saveLogoSettings(a) { await saveData('logoSettings', a); }
 // Tous les formulaires asynchrones conservent leur contenu si la sauvegarde échoue.
@@ -1336,8 +1382,8 @@ $('pwModal').addEventListener('click', e => { if (e.target === $('pwModal')) clo
 // ni aux corrigés globaux (réservés à l'administrateur).
 const ROLE_LABELS  = { admin: 'Administrateur', creator: 'Créateur', user: 'Utilisateur' };
 const ROLE_BADGES  = { admin: 'badge-admin', creator: 'badge-creator', user: 'badge-user' };
-const ROLE_TABS    = { admin: ['create','stats','corrige','manage','settings','profiles'], creator: ['quiz','history','shared','create','manage','stats'], user: ['quiz','history','shared'] };
-const TAB_CONTENT  = { quiz:'userQuiz', history:'userHistory', shared:'userShared', create:'adminCreate', stats:'adminStats', corrige:'adminCorrige', manage:'adminManage', settings:'adminSettings', profiles:'adminProfiles' };
+const ROLE_TABS    = { admin: ['create','stats','corrige','manage','settings','profiles'], creator: ['quiz','history','shared','create','manage','stats','requests'], user: ['quiz','history','shared','creators'] };
+const TAB_CONTENT  = { quiz:'userQuiz', history:'userHistory', shared:'userShared', create:'adminCreate', stats:'adminStats', corrige:'adminCorrige', manage:'adminManage', settings:'adminSettings', profiles:'adminProfiles', creators:'userCreators', requests:'creatorRequests' };
 
 // ─── Login / logout ───────────────────────────────────────────────────────────
 function login(r, profile) {
@@ -1352,11 +1398,12 @@ function login(r, profile) {
   if (currentProfile) show('myAccountBtn'); else hide('myAccountBtn');
   show('viewApp');
   applyRoleTabs(r);
+  updateRequestsBadge();
   const defaultTab = ROLE_TABS[r][0];
   if (r === 'admin' || r === 'creator') {
     show('apiKeyBtn'); updateApiKeyUI();
     show('cloudBtn');
-    if (isCloudEnabled()) { syncFromCloud().then(()=>{ goTab(defaultTab); }).catch(()=>{}); }
+    if (isCloudEnabled()) { syncFromCloud().then(()=>{ updateRequestsBadge(); goTab(defaultTab); }).catch(()=>{}); }
     else setCloudStatus('','Sync cloud');
   }
   else { hide('apiKeyBtn'); hide('cloudBtn'); if (isCloudEnabled()) syncFromCloud().then(()=>renderQuizList()).catch(()=>{}); }
@@ -1417,6 +1464,8 @@ function goTab(t) {
   if (t==='quiz') renderQuizList();
   if (t==='history') renderHistory();
   if (t==='shared') renderSharedResults();
+  if (t==='creators') renderCreatorsList();
+  if (t==='requests') renderLinkRequests();
   if (t==='stats') renderStats();
   if (t==='corrige') renderCorrige();
   if (t==='manage') renderManage();
@@ -2020,7 +2069,12 @@ function canManageQcm(qcm) {
 }
 function canUseQcm(qcm) {
   if (role === 'admin' || role === 'creator') return true;
-  if (role === 'user') return !!currentProfile && Array.isArray(currentProfile.allowedQcmIds) && currentProfile.allowedQcmIds.includes(qcm.id);
+  if (role === 'user') {
+    if (!currentProfile) return false;
+    if (Array.isArray(currentProfile.allowedQcmIds) && currentProfile.allowedQcmIds.includes(qcm.id)) return true;
+    // Accès à tous les QCM (présents et futurs) des créateurs auxquels l'utilisateur est lié
+    return !!qcm.ownerId && isLinkedToCreator(currentProfile.id, qcm.ownerId);
+  }
   return false;
 }
 function ownerLabel(qcm) {
@@ -2061,9 +2115,10 @@ function renderProfiles() {
   el.innerHTML = profiles.map(p => {
     const isCreator = p.role === 'creator';
     const badgeClass = isCreator ? 'badge-creator' : 'badge-user';
+    const links = getLinks().filter(l => l.status === 'accepted');
     const rightsInfo = isCreator
-      ? `Droit de créer, modifier et supprimer ses propres QCM`
-      : `Droit d'utilisation sur ${(p.allowedQcmIds||[]).length} QCM`;
+      ? `Droit de créer, modifier et supprimer ses propres QCM · ${links.filter(l => l.creatorId === p.id).length} abonné(s)`
+      : `Droit d'utilisation sur ${(p.allowedQcmIds||[]).length} QCM · lié à ${links.filter(l => l.userId === p.id).length} créateur(s)`;
     return `
     <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
       <div>
@@ -2149,6 +2204,7 @@ function syncOwnerGroupCheckbox(ownerId) {
 function onProfileRoleChange() {
   const r = $('profileRole').value;
   $('profileQcmRightsBlock').style.display = r === 'user' ? 'block' : 'none';
+  $('profileCreatorLinksBlock').style.display = r === 'user' ? 'block' : 'none';
 }
 
 function openProfileModal(id) {
@@ -2162,6 +2218,7 @@ function openProfileModal(id) {
   $('profileRole').value = p ? p.role : 'creator';
   onProfileRoleChange();
   renderProfileQcmChecklist(p ? p.allowedQcmIds : []);
+  renderProfileCreatorChecklist(p ? p.id : null);
   $('profileDeleteBtn').style.display = id ? 'inline-flex' : 'none';
   show('profileModal');
   setTimeout(() => $('profileUsername').focus(), 80);
@@ -2192,6 +2249,11 @@ async function saveProfileForm() {
   } else {
     profiles.push({ id: genProfileId(), username, password, role: roleVal, allowedQcmIds });
   }
+  const savedProfile = editingProfileId ? profiles.find(p => p.id === editingProfileId) : profiles[profiles.length - 1];
+  const linkedCreatorIds = roleVal === 'user'
+    ? Array.from(document.querySelectorAll('.profile-creator-check:checked')).map(el => el.value)
+    : [];
+  await applyAdminCreatorLinks(savedProfile, linkedCreatorIds);
   await saveProfiles(profiles);
   closeProfileModal();
   renderProfiles();
@@ -2201,6 +2263,8 @@ async function saveProfileForm() {
 async function deleteProfile(id) {
   if (!confirm('Supprimer ce profil ? Ce compte ne pourra plus se connecter.')) return;
   await saveProfiles(getProfiles().filter(p => p.id !== id));
+  const links = getLinks();
+  if (links.some(l => l.userId === id || l.creatorId === id)) await saveLinks(links.filter(l => l.userId !== id && l.creatorId !== id));
   renderProfiles();
   showToast('Profil supprimé.');
 }
@@ -2208,6 +2272,226 @@ async function deleteProfileFromModal() {
   if (!editingProfileId) return;
   await deleteProfile(editingProfileId);
   closeProfileModal();
+}
+
+// ─── Liens utilisateur ↔ créateur (abonnements) ──────────────────────────────
+// Un lien = { id, userId, userName, creatorId, creatorName, status, requestedAt, respondedAt, origin }
+//   status : 'pending' (demande envoyée) | 'accepted' (accès ouvert) | 'refused'
+//   origin : 'request' (demande de l'utilisateur) | 'admin' (association faite par l'administrateur)
+// Un lien accepté donne accès à TOUS les QCM du créateur, y compris ceux qu'il créera plus tard :
+// il peut donc exister avant même que le créateur ait publié son premier QCM.
+// Sauvegarde tolérante : la modification est déjà enregistrée localement et mise en file d'attente
+// même si Firebase est momentanément injoignable ; on ne bloque donc pas le rafraîchissement de l'écran.
+async function saveLinksSafe(links) {
+  try { await saveLinks(links); return true; }
+  catch(e) { showToast(lastSyncError || 'Modification enregistrée localement, en attente de synchronisation.'); return false; }
+}
+function genLinkId() { return 'l_' + Date.now() + '_' + Math.random().toString(36).slice(2,8); }
+function findLink(userId, creatorId, links) {
+  return (links || getLinks()).find(l => l.userId === userId && l.creatorId === creatorId) || null;
+}
+function isLinkedToCreator(userId, creatorId) {
+  const l = findLink(userId, creatorId);
+  return !!l && l.status === 'accepted';
+}
+function nowLabel() { return new Date().toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }); }
+function initials(name) { return escapeHtml(String(name || '?').trim().slice(0, 2).toUpperCase()); }
+function profileName(id) { const p = getProfiles().find(x => x.id === id); return p ? p.username : null; }
+
+// Récupère l'état le plus récent avant d'écrire (limite les conflits entre appareils)
+async function freshSync() {
+  if (isCloudEnabled()) { try { await syncFromCloud(); } catch(e) {} }
+}
+async function refreshLinks(tab) {
+  await freshSync();
+  updateRequestsBadge();
+  if (tab === 'creators') renderCreatorsList(); else renderLinkRequests();
+  showToast('Liste mise à jour.');
+}
+
+// Admin : checklist des créateurs dans la modale de profil (tous les créateurs, même sans QCM)
+function renderProfileCreatorChecklist(userId) {
+  const creators = getProfiles().filter(p => p.role === 'creator');
+  const el = $('profileCreatorList');
+  if (!creators.length) { el.innerHTML = `<div style="font-size:12px;color:var(--text3)">Aucun profil créateur n'existe encore.</div>`; return; }
+  const qcms = getQCMs();
+  el.innerHTML = creators.map(c => {
+    const l = userId ? findLink(userId, c.id) : null;
+    const n = qcms.filter(q => q.ownerId === c.id).length;
+    const pendingTag = l && l.status === 'pending' ? ' <span class="link-status pending" style="font-size:10px;padding:1px 7px">demande en attente</span>' : '';
+    return `<label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:400;cursor:pointer;margin-bottom:0">
+      <input type="checkbox" class="profile-creator-check" value="${escapeHtml(c.id)}" ${l && l.status === 'accepted' ? 'checked' : ''} style="width:15px;height:15px;accent-color:var(--accent);flex-shrink:0">
+      <span>${escapeHtml(c.username)}</span>
+      <span style="color:var(--text3);font-size:11px">${n ? n + ' QCM' : 'aucun QCM pour l’instant'}</span>${pendingTag}
+    </label>`;
+  }).join('');
+}
+// Admin : crée/retire les liens acceptés selon les cases cochées
+async function applyAdminCreatorLinks(userProfile, creatorIds) {
+  if (!userProfile) return;
+  const links = getLinks();
+  const wanted = new Set(creatorIds);
+  let changed = false;
+  if (userProfile.role !== 'user') {
+    // Un profil passé en créateur n'a plus d'abonnements en tant qu'utilisateur
+    const kept = links.filter(l => l.userId !== userProfile.id);
+    if (kept.length !== links.length) await saveLinksSafe(kept);
+    return;
+  }
+  const next = links.filter(l => {
+    if (l.userId !== userProfile.id || l.status !== 'accepted' || wanted.has(l.creatorId)) return true;
+    changed = true; return false; // décoché → lien retiré
+  });
+  wanted.forEach(cid => {
+    const existing = next.find(l => l.userId === userProfile.id && l.creatorId === cid);
+    const creatorName = profileName(cid) || '';
+    if (existing) {
+      if (existing.status !== 'accepted') { Object.assign(existing, { status: 'accepted', origin: 'admin', respondedAt: nowLabel(), creatorName, userName: userProfile.username }); changed = true; }
+    } else {
+      next.push({ id: genLinkId(), userId: userProfile.id, userName: userProfile.username, creatorId: cid, creatorName,
+                  status: 'accepted', origin: 'admin', requestedAt: nowLabel(), respondedAt: nowLabel() });
+      changed = true;
+    }
+  });
+  if (changed) await saveLinksSafe(next);
+}
+
+// Utilisateur : liste des créateurs disponibles + bouton « S'abonner »
+function renderCreatorsList() {
+  const el = $('creatorsList');
+  if (!el) return;
+  if (!currentProfile) { el.innerHTML = '<div class="empty">Connectez-vous avec un profil utilisateur.</div>'; return; }
+  const q = ($('creatorSearch').value || '').trim().toLowerCase();
+  const qcms = getQCMs();
+  const creators = getProfiles().filter(p => p.role === 'creator' && (!q || p.username.toLowerCase().includes(q)))
+    .sort((a, b) => a.username.localeCompare(b.username, 'fr'));
+  if (!creators.length) {
+    el.innerHTML = `<div class="empty">${q ? 'Aucun créateur ne correspond à votre recherche.' : 'Aucun créateur disponible pour le moment.'}</div>`;
+    return;
+  }
+  el.innerHTML = creators.map(c => {
+    const l = findLink(currentProfile.id, c.id);
+    const n = qcms.filter(x => x.ownerId === c.id).length;
+    const cid = escapeHtml(c.id);
+    let status = '', actions = '';
+    if (!l) {
+      actions = `<button class="btn btn-primary btn-sm" onclick="requestLink('${cid}')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        S'abonner</button>`;
+    } else if (l.status === 'pending') {
+      status = `<span class="link-status pending">Demande envoyée</span>`;
+      actions = `<button class="btn btn-sm" onclick="cancelLink('${cid}')">Annuler la demande</button>`;
+    } else if (l.status === 'accepted') {
+      status = `<span class="link-status accepted">Abonné ✓</span>`;
+      actions = `<button class="btn btn-sm" onclick="goTab('quiz')">Voir les QCM</button>
+                 <button class="btn btn-danger btn-sm" onclick="cancelLink('${cid}', true)">Se désabonner</button>`;
+    } else {
+      status = `<span class="link-status refused">Demande refusée</span>`;
+      actions = `<button class="btn btn-sm" onclick="requestLink('${cid}')">Redemander</button>`;
+    }
+    return `
+    <div class="card" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px">
+      <div class="link-avatar">${initials(c.username)}</div>
+      <div style="flex:1;min-width:140px">
+        <div style="font-weight:600">${escapeHtml(c.username)}</div>
+        <div style="font-size:12px;color:var(--text2)">${n ? n + ' QCM publié' + (n > 1 ? 's' : '') : 'Aucun QCM pour l’instant'}</div>
+      </div>
+      ${status}
+      <div class="btn-group">${actions}</div>
+    </div>`;
+  }).join('');
+}
+async function requestLink(creatorId) {
+  if (!currentProfile || role !== 'user') return;
+  await freshSync();
+  const links = getLinks();
+  const creatorName = profileName(creatorId);
+  if (!creatorName) { showToast('Ce créateur n’existe plus.'); renderCreatorsList(); return; }
+  const existing = findLink(currentProfile.id, creatorId, links);
+  if (existing && existing.status === 'accepted') { showToast('Vous êtes déjà abonné à ce créateur.'); renderCreatorsList(); return; }
+  if (existing) Object.assign(existing, { status: 'pending', origin: 'request', requestedAt: nowLabel(), respondedAt: null, userName: currentProfile.username, creatorName });
+  else links.push({ id: genLinkId(), userId: currentProfile.id, userName: currentProfile.username, creatorId, creatorName,
+                    status: 'pending', origin: 'request', requestedAt: nowLabel(), respondedAt: null });
+  await saveLinksSafe(links);
+  renderCreatorsList();
+  showToast(`Demande envoyée à ${creatorName}.`);
+}
+async function cancelLink(creatorId, unsubscribe) {
+  if (!currentProfile) return;
+  if (unsubscribe && !confirm('Se désabonner de ce créateur ? Vous n’aurez plus accès à ses QCM.')) return;
+  await freshSync();
+  await saveLinksSafe(getLinks().filter(l => !(l.userId === currentProfile.id && l.creatorId === creatorId)));
+  renderCreatorsList();
+  showToast(unsubscribe ? 'Désabonnement effectué.' : 'Demande annulée.');
+}
+
+// Créateur : onglet « Demandes de lien »
+function updateRequestsBadge() {
+  const b = $('requestsCountBadge');
+  if (!b) return;
+  const n = (role === 'creator' && currentProfile) ? getLinks().filter(l => l.creatorId === currentProfile.id && l.status === 'pending').length : 0;
+  b.textContent = n;
+  b.classList.toggle('hidden', !n);
+}
+function renderLinkRequests() {
+  const el = $('requestsList');
+  if (!el) return;
+  updateRequestsBadge();
+  if (!currentProfile) { el.innerHTML = '<div class="empty">Connectez-vous avec un profil créateur.</div>'; return; }
+  const mine = getLinks().filter(l => l.creatorId === currentProfile.id);
+  const name = l => escapeHtml(profileName(l.userId) || l.userName || 'Utilisateur supprimé');
+  const pending = mine.filter(l => l.status === 'pending');
+  const accepted = mine.filter(l => l.status === 'accepted');
+  const refused = mine.filter(l => l.status === 'refused');
+  const row = (l, status, actions, sub) => `
+    <div class="card" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px">
+      <div class="link-avatar">${initials(profileName(l.userId) || l.userName)}</div>
+      <div style="flex:1;min-width:140px">
+        <div style="font-weight:600">${name(l)}</div>
+        <div style="font-size:12px;color:var(--text2)">${sub}</div>
+      </div>
+      ${status}
+      <div class="btn-group">${actions}</div>
+    </div>`;
+  let html = `<div class="req-group-title">En attente (${pending.length})</div>`;
+  html += pending.length ? pending.map(l => row(l, '',
+    `<button class="btn btn-primary btn-sm" onclick="respondLink('${escapeHtml(l.id)}', true)">
+       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px"><polyline points="20 6 9 17 4 12"/></svg> Accepter</button>
+     <button class="btn btn-danger btn-sm" onclick="respondLink('${escapeHtml(l.id)}', false)">
+       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> Refuser</button>`,
+    `Demande envoyée le ${escapeHtml(l.requestedAt || '—')}`)).join('')
+    : `<div class="empty" style="padding:20px">Aucune demande en attente.</div>`;
+  html += `<div class="req-group-title">Abonnés (${accepted.length})</div>`;
+  html += accepted.length ? accepted.map(l => row(l, `<span class="link-status accepted">Accès autorisé</span>`,
+    `<button class="btn btn-sm" onclick="revokeLink('${escapeHtml(l.id)}')">Retirer l'accès</button>`,
+    l.origin === 'admin' ? 'Associé par l’administrateur' : `Accepté le ${escapeHtml(l.respondedAt || '—')}`)).join('')
+    : `<div class="empty" style="padding:20px">Aucun abonné pour l'instant.</div>`;
+  if (refused.length) {
+    html += `<div class="req-group-title">Refusées (${refused.length})</div>`;
+    html += refused.map(l => row(l, `<span class="link-status refused">Refusée</span>`,
+      `<button class="btn btn-sm" onclick="respondLink('${escapeHtml(l.id)}', true)">Accepter finalement</button>`,
+      `Refusée le ${escapeHtml(l.respondedAt || '—')}`)).join('');
+  }
+  el.innerHTML = html;
+}
+async function respondLink(linkId, accept) {
+  if (role !== 'creator' || !currentProfile) return;
+  await freshSync();
+  const links = getLinks();
+  const l = links.find(x => x.id === linkId && x.creatorId === currentProfile.id);
+  if (!l) { showToast('Cette demande a été annulée entre-temps.'); renderLinkRequests(); return; }
+  Object.assign(l, { status: accept ? 'accepted' : 'refused', respondedAt: nowLabel(), creatorName: currentProfile.username });
+  await saveLinksSafe(links);
+  renderLinkRequests();
+  showToast(accept ? `${profileName(l.userId) || l.userName} a désormais accès à vos QCM.` : 'Demande refusée.');
+}
+async function revokeLink(linkId) {
+  if (role !== 'creator' || !currentProfile) return;
+  if (!confirm('Retirer l’accès de cet utilisateur à vos QCM ?')) return;
+  await freshSync();
+  await saveLinksSafe(getLinks().filter(l => !(l.id === linkId && l.creatorId === currentProfile.id)));
+  renderLinkRequests();
+  showToast('Accès retiré.');
 }
 
 // ─── Mon compte (changement de mot de passe créateur / utilisateur) ──────────
@@ -2490,7 +2774,7 @@ function renderQuizList() {
   const el = $('quizList');
   if (!qcms.length) {
     const msg = role === 'user'
-      ? "Aucun QCM ne vous a été attribué pour l'instant. Contactez l'administrateur."
+      ? "Aucun QCM disponible pour l'instant. Abonnez-vous à un créateur depuis l'onglet « Créateurs », ou contactez l'administrateur."
       : "Aucun QCM disponible. L'administrateur doit en créer un.";
     el.innerHTML = `<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>${msg}</div>`;
     return;
