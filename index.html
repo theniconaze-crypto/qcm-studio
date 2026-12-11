@@ -806,10 +806,16 @@ body{background-image:radial-gradient(900px 500px at 100% 0%,rgba(13,204,242,.10
         <h2>Profils</h2>
         <p>Créez des comptes créateur ou utilisateur, gérez leurs mots de passe et leurs droits d'accès aux QCM</p>
       </div>
-      <button class="btn btn-primary" onclick="openProfileModal()">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-        Nouveau profil
-      </button>
+      <div class="btn-group">
+        <button class="btn" id="refreshProfilesBtn" onclick="refreshProfiles(true)" title="Récupérer les dernières connexions depuis le cloud">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          Rafraîchir
+        </button>
+        <button class="btn btn-primary" onclick="openProfileModal()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Nouveau profil
+        </button>
+      </div>
     </div>
     <div id="profilesContent"></div>
   </div>
@@ -1397,8 +1403,48 @@ window.addEventListener('unhandledrejection', event => {
 });
 function backgroundSync() {
   if (!navigator.onLine || document.visibilityState === 'hidden') return;
-  syncFromCloud().catch(() => {});
+  syncFromCloud().then(rerenderVisibleLists).catch(() => {});
 }
+// Ré-affiche les listes visibles après une synchro (sans toucher aux formulaires ni au quiz en cours)
+function rerenderVisibleLists() {
+  if (!role) return;
+  const visible = id => $(id) && !$(id).classList.contains('hidden');
+  if (visible('adminProfiles')) renderProfiles();
+  if (visible('adminManage')) renderManage();
+  if (visible('adminStats')) renderStats();
+  if (visible('userQuiz')) renderQuizList();
+  if (visible('userHistory')) renderHistory();
+  if (visible('userShared')) renderSharedResults();
+  if (visible('creatorRequests')) renderLinkRequests();
+  if (visible('userCreators')) renderCreatorsList();
+  updateRequestsBadge();
+}
+// Onglet Profils (admin) : récupère les dernières connexions faites depuis d'autres postes
+let profilesRefreshing = false;
+async function refreshProfiles(manual) {
+  if (role !== 'admin') return;
+  if (!isCloudEnabled()) { if (manual) showToast('Cloud non configuré : les connexions des autres postes ne peuvent pas remonter.'); return; }
+  if (profilesRefreshing) return;
+  profilesRefreshing = true;
+  const btn = $('refreshProfilesBtn'), original = btn ? btn.innerHTML : '';
+  if (btn && manual) { btn.disabled = true; btn.innerHTML = '<div class="spinner" style="width:12px;height:12px;border-width:2px"></div> Rafraîchissement…'; }
+  try {
+    await syncFromCloud();
+    if (!$('adminProfiles').classList.contains('hidden')) renderProfiles();
+    if (manual) showToast('Dernières connexions à jour.');
+  } catch(e) {
+    if (manual) showToast(lastSyncError || 'Échec du rafraîchissement.');
+  } finally {
+    profilesRefreshing = false;
+    if (btn && manual) { btn.disabled = false; btn.innerHTML = original; }
+  }
+}
+// Rafraîchissement automatique toutes les 60 s tant que l'onglet Profils est affiché
+setInterval(() => {
+  if (role === 'admin' && navigator.onLine && document.visibilityState === 'visible'
+      && $('adminProfiles') && !$('adminProfiles').classList.contains('hidden')) refreshProfiles(false);
+}, 60000);
+document.addEventListener('visibilitychange', backgroundSync);
 window.addEventListener('online', backgroundSync);
 window.addEventListener('focus', backgroundSync);
 
@@ -1558,7 +1604,7 @@ function goTab(t) {
   if (t==='corrige') renderCorrige();
   if (t==='manage') renderManage();
   if (t==='settings') renderSettings();
-  if (t==='profiles') renderProfiles();
+  if (t==='profiles') { renderProfiles(); refreshProfiles(false); }
 }
 const cap = s => s.charAt(0).toUpperCase()+s.slice(1);
 
@@ -2346,6 +2392,9 @@ async function saveProfileForm() {
   if (!username) { errEl.textContent = "Saisissez un identifiant."; show('profileModalError'); return; }
   if (!password) { errEl.textContent = "Saisissez un mot de passe."; show('profileModalError'); return; }
 
+  // Données fraîches avant d'écrire : sinon une copie locale périmée écraserait
+  // la dernière connexion enregistrée depuis un autre poste.
+  await freshSync();
   const profiles = getProfiles();
   const dup = profiles.find(p => p.username === username && p.id !== editingProfileId);
   if (dup) { errEl.textContent = "Cet identifiant est déjà utilisé par un autre profil."; show('profileModalError'); return; }
@@ -2865,6 +2914,7 @@ function openMyAccountModal() {
 async function saveMyPassword() {
   const pw = $('myAccountPw').value;
   if (!pw) { show('myAccountError'); return; }
+  await freshSync();
   const profiles = getProfiles();
   const idx = profiles.findIndex(p => p.id === currentProfile.id);
   if (idx === -1) { hide('myAccountModal'); return; }
