@@ -311,6 +311,25 @@ body{background-image:radial-gradient(900px 500px at 100% 0%,rgba(13,204,242,.10
   .stats-grid{grid-template-columns:1fr 1fr}
   .options-grid{grid-template-columns:1fr}
 }
+/* ─── Partage d'accès aux QCM (créateur / admin → abonnés) ─── */
+.qcm-select-check{width:16px;height:16px;accent-color:var(--accent);flex-shrink:0;cursor:pointer;margin:0}
+.qcm-select-all{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--text2);cursor:pointer;margin:0 4px 0 0;user-select:none}
+.qcm-select-all input{width:15px;height:15px;accent-color:var(--accent);margin:0}
+.qcm-share-tag{display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:2px 8px;border-radius:20px;font-weight:600;background:var(--accent-bg);color:var(--accent-light);border:1px solid #6b3a14;white-space:nowrap;margin-top:6px}
+.qcm-share-tag svg{width:11px;height:11px}
+.qs-modes{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.qs-mode{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface2);cursor:pointer;margin:0;font-weight:400}
+.qs-mode:has(input:checked){border-color:var(--accent);background:var(--accent-bg)}
+.qs-mode input{margin:2px 0 0;accent-color:var(--accent);width:15px;height:15px;flex-shrink:0}
+.qs-mode strong{display:block;font-size:13px;color:var(--text)}
+.qs-mode small{display:block;font-size:11px;color:var(--text3);margin-top:2px}
+#qcmShareUserList.disabled{opacity:.45;pointer-events:none}
+.qs-mode,.qs-mode *,.qs-user,.qs-user *,.qcm-select-all{text-transform:none!important;letter-spacing:normal!important}
+.qs-mode small{text-transform:none}
+.qs-user{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:400;cursor:pointer;margin:0}
+.qs-user input{width:15px;height:15px;accent-color:var(--accent);flex-shrink:0;margin:0}
+.qs-titles{font-size:12px;color:var(--text2);margin:-4px 0 12px;line-height:1.5}
+.qs-note{font-size:11.5px;color:var(--text3);background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px 10px;margin-bottom:12px;line-height:1.45}
 </style>
 <!-- Firebase SDK (compat) -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -568,7 +587,19 @@ body{background-image:radial-gradient(900px 500px at 100% 0%,rgba(13,204,242,.10
   </div>
 
   <!-- QUIZ (utilisateur / créateur) -->
-  <div id="userQuiz" class="hidden"><div id="quizList"></div></div>
+  <div id="userQuiz" class="hidden">
+    <div id="quizShareHead" class="section-head hidden" style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap">
+      <div><h2>QCM</h2><p>Cochez des QCM puis cliquez sur « Partager » pour en donner l'accès à vos abonnés</p></div>
+      <div class="btn-group qcm-share-tools" style="align-items:center">
+        <label class="qcm-select-all" title="Tout sélectionner"><input type="checkbox" class="qcm-select-all-check" data-container="quizList" onchange="toggleAllQcmSelection('quizList', this.checked)"> Tout</label>
+        <button class="btn btn-sm btn-primary qcm-share-btn" onclick="openQcmShareModal()" disabled title="Partager l'accès aux QCM cochés avec vos abonnés">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+          <span>Partager (<span class="qcm-share-count">0</span>)</span>
+        </button>
+      </div>
+    </div>
+    <div id="quizList"></div>
+  </div>
   <div id="userHistory" class="hidden">
     <div class="section-head" style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap">
       <div><h2>Mes résultats</h2><p>Historique de vos tentatives</p></div>
@@ -694,7 +725,16 @@ body{background-image:radial-gradient(900px 500px at 100% 0%,rgba(13,204,242,.10
 
   <!-- MANAGE -->
   <div id="adminManage" class="hidden">
-    <div class="section-head"><h2>Gérer les QCM</h2><p>Modifier ou supprimer les QCM existants</p></div>
+    <div class="section-head" style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap">
+      <div><h2>Gérer les QCM</h2><p>Modifier, supprimer ou partager les QCM existants</p></div>
+      <div class="btn-group qcm-share-tools" style="align-items:center">
+        <label class="qcm-select-all" title="Tout sélectionner"><input type="checkbox" class="qcm-select-all-check" data-container="manageContent" onchange="toggleAllQcmSelection('manageContent', this.checked)"> Tout</label>
+        <button class="btn btn-sm btn-primary qcm-share-btn" onclick="openQcmShareModal()" disabled title="Partager l'accès aux QCM cochés avec vos abonnés">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+          <span>Partager (<span class="qcm-share-count">0</span>)</span>
+        </button>
+      </div>
+    </div>
     <div id="manageContent"></div>
   </div>
 
@@ -943,6 +983,36 @@ body{background-image:radial-gradient(900px 500px at 100% 0%,rgba(13,204,242,.10
       <div class="modal-btns">
         <button class="btn btn-primary" onclick="saveMyPassword()" style="flex:1">Enregistrer</button>
         <button class="btn" onclick="hide('myAccountModal')">Annuler</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale de partage d'accès aux QCM (créateur / admin → abonnés) -->
+  <div id="qcmShareModal" class="modal-overlay hidden" onclick="if(event.target===this)closeQcmShareModal()">
+    <div class="modal" onclick="event.stopPropagation()" style="width:460px;max-width:calc(100vw - 32px);max-height:88vh;display:flex;flex-direction:column;overflow-y:auto">
+      <div class="modal-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="var(--accent-light)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+        Partager <span id="qcmShareModalCount">1 QCM</span>
+      </div>
+      <div class="modal-sub" id="qcmShareModalSub">Donnez l'accès à ce(s) QCM à vos abonnés : ils le(s) verront dans leur onglet « QCM ».</div>
+      <div class="qs-titles" id="qcmShareTitles"></div>
+      <div id="qcmShareNote" class="qs-note hidden"></div>
+      <div class="qs-modes">
+        <label class="qs-mode"><input type="radio" name="qcmShareMode" value="all" onchange="onQcmShareModeChange()">
+          <span><strong id="qcmShareAllLabel">Tous mes abonnés</strong><small id="qcmShareAllHint">Y compris ceux qui s'abonneront plus tard</small></span></label>
+        <label class="qs-mode"><input type="radio" name="qcmShareMode" value="selected" onchange="onQcmShareModeChange()">
+          <span><strong id="qcmShareSelLabel">Uniquement les abonnés cochés</strong><small>Cochez ci-dessous les personnes concernées</small></span></label>
+      </div>
+      <div id="qcmShareListHead" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+        <span style="font-size:12px;font-weight:600;color:var(--text2)" id="qcmShareListTitle">Mes abonnés</span>
+        <label class="qcm-select-all" style="margin:0"><input type="checkbox" id="qcmShareCheckAll" onchange="document.querySelectorAll('.qs-user-check').forEach(c=>c.checked=this.checked)"> Tout cocher</label>
+      </div>
+      <div id="qcmShareUserList" style="display:flex;flex-direction:column;gap:8px;max-height:240px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;padding:10px;background:var(--surface2)"></div>
+      <div id="qcmShareModalError" class="modal-error hidden" style="margin-top:10px">Cochez au moins un abonné.</div>
+      <div class="modal-btns" style="margin-top:16px;flex-wrap:wrap">
+        <button class="btn btn-primary" onclick="applyQcmShare(false)" style="flex:1">Partager</button>
+        <button class="btn btn-danger" onclick="applyQcmShare(true)" title="Retirer l'accès que vous aviez partagé">Retirer l'accès</button>
+        <button class="btn" onclick="closeQcmShareModal()">Annuler</button>
       </div>
     </div>
   </div>
@@ -1421,7 +1491,7 @@ function login(r, profile) {
   goTab(defaultTab);
 }
 function logout() {
-  role = null; questions = []; currentQCM = null; editingQcmId = null; currentProfile = null;
+  role = null; questions = []; currentQCM = null; editingQcmId = null; currentProfile = null; selectedQcmIds.clear();
   clearInterval(timerInterval);
   ['viewApp','logoutBtn','headerBadge','apiKeyBtn','cloudBtn','myAccountBtn'].forEach(hide);
   show('viewLogin');
@@ -2034,15 +2104,20 @@ function renderManage() {
   if (!qcms.length) {
     const msg = role === 'creator' ? "Vous n'avez pas encore créé de QCM." : 'Aucun QCM à gérer.';
     el.innerHTML = `<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>${msg}</div>`;
+    updateQcmShareBar();
     return;
   }
+  pruneQcmSelection();
   el.innerHTML = qcms.map(qcm=>`
     <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-      <div>
+      ${qcmSelectCheckbox(qcm)}
+      <div style="flex:1;min-width:160px">
         <div style="font-weight:600;margin-bottom:3px">${qcm.title}</div>
         <div style="font-size:12px;color:var(--text2)">${qcm.questions.length} question${qcm.questions.length>1?'s':''} · Créé le ${qcm.createdAt}${role === 'admin' ? ' · Par '+escapeHtml(ownerLabel(qcm)) : ''}</div>
+        ${myQcmShareTag(qcm)}
       </div>
       <div class="btn-group">
+        ${qcmRowShareButton(qcm)}
         <button class="btn btn-sm" onclick="editQCM(${qcm.id})">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
           Modifier
@@ -2053,6 +2128,7 @@ function renderManage() {
         </button>
       </div>
     </div>`).join('');
+  updateQcmShareBar();
 }
 async function deleteQCM(id) {
   const qcm = getQCMs().find(q => q.id === id);
@@ -2091,7 +2167,9 @@ function canUseQcm(qcm) {
     if (!currentProfile) return false;
     if (Array.isArray(currentProfile.allowedQcmIds) && currentProfile.allowedQcmIds.includes(qcm.id)) return true;
     // Accès à tous les QCM (présents et futurs) des créateurs auxquels l'utilisateur est lié
-    return !!qcm.ownerId && isLinkedToCreator(currentProfile.id, qcm.ownerId);
+    if (qcm.ownerId && isLinkedToCreator(currentProfile.id, qcm.ownerId)) return true;
+    // QCM partagé avec lui par un créateur auquel il est abonné, ou par l'administrateur
+    return !!qcmShareGrant(qcm, currentProfile.id);
   }
   return false;
 }
@@ -2298,6 +2376,15 @@ async function deleteProfile(id) {
   await saveProfiles(getProfiles().filter(p => p.id !== id));
   const links = getLinks();
   if (links.some(l => l.userId === id || l.creatorId === id)) await saveLinks(links.filter(l => l.userId !== id && l.creatorId !== id));
+  // Retire les partages d'accès aux QCM faits à / par ce profil
+  const qcmsAll = getQCMs();
+  let qcmsChanged = false;
+  qcmsAll.forEach(q => {
+    if (!Array.isArray(q.sharedWith)) return;
+    const kept = q.sharedWith.filter(sh => sh.userId !== id && sh.by !== id);
+    if (kept.length !== q.sharedWith.length) { qcmsChanged = true; if (kept.length) q.sharedWith = kept; else delete q.sharedWith; }
+  });
+  if (qcmsChanged) await saveQCMs(qcmsAll);
   renderProfiles();
   showToast('Profil supprimé.');
 }
@@ -2525,6 +2612,245 @@ async function revokeLink(linkId) {
   await saveLinksSafe(getLinks().filter(l => !(l.id === linkId && l.creatorId === currentProfile.id)));
   renderLinkRequests();
   showToast('Accès retiré.');
+}
+
+// ─── Partage d'accès aux QCM (créateur / admin → abonnés) ─────────────────────
+// Stocké directement sur le QCM : qcm.sharedWith = [{ userId, by, byName, at }]
+//   userId : id du profil utilisateur, ou '*' = tous les abonnés de « by » (actuels ET futurs)
+//   by     : id du créateur qui partage, ou 'admin'
+// Un partage fait par un créateur ne vaut que tant que l'utilisateur reste abonné à ce créateur ;
+// un partage fait par l'administrateur vaut pour tous les profils utilisateur (« * » = tous).
+let selectedQcmIds = new Set();   // QCM cochés en vue d'un partage
+let qcmShareModalIds = [];        // QCM concernés par la modale ouverte
+
+function canShareQcms() { return role === 'admin' || (role === 'creator' && !!currentProfile); }
+function qcmSharerId() { return role === 'admin' ? 'admin' : (currentProfile ? currentProfile.id : null); }
+function qcmSharerName() { return role === 'admin' ? 'Administrateur' : (currentProfile ? currentProfile.username : ''); }
+// Personnes avec qui le profil courant peut partager : ses abonnés (créateur) ou tous les utilisateurs (admin)
+function qcmShareAudience() {
+  const profiles = getProfiles();
+  let list = [];
+  if (role === 'admin') list = profiles.filter(p => p.role === 'user').map(p => ({ id: p.id, name: p.username }));
+  else if (role === 'creator' && currentProfile) {
+    list = getLinks().filter(l => l.creatorId === currentProfile.id && l.status === 'accepted')
+      .map(l => { const p = profiles.find(x => x.id === l.userId); return p ? { id: p.id, name: p.username } : null; })
+      .filter(Boolean);
+  }
+  return list.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+}
+// Partage valide donnant accès à ce QCM pour cet utilisateur (ou null)
+function qcmShareGrant(qcm, userId) {
+  const list = Array.isArray(qcm.sharedWith) ? qcm.sharedWith : [];
+  return list.find(sh => (sh.userId === userId || sh.userId === '*')
+    && (sh.by === 'admin' || isLinkedToCreator(userId, sh.by))) || null;
+}
+// Ce QCM est-il partagé PAR MOI avec cet utilisateur ?
+function sharedByMe(qcm, userId) {
+  const by = qcmSharerId();
+  return (Array.isArray(qcm.sharedWith) ? qcm.sharedWith : []).some(sh => sh.by === by && (sh.userId === userId || sh.userId === '*'));
+}
+
+const SHARE_ICON_SM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>';
+
+function qcmSelectCheckbox(qcm) {
+  if (!canShareQcms()) return '';
+  return `<input type="checkbox" class="qcm-select-check" value="${qcm.id}" ${selectedQcmIds.has(qcm.id) ? 'checked' : ''}
+           onchange="toggleQcmSelection(${qcm.id}, this.checked)" title="Sélectionner pour partager">`;
+}
+function qcmRowShareButton(qcm) {
+  if (!canShareQcms()) return '';
+  return `<button class="btn btn-sm" onclick="openQcmShareModal(${qcm.id})" title="Partager ce QCM avec vos abonnés">
+    <span style="display:inline-flex;width:13px;height:13px">${SHARE_ICON_SM}</span> Partager</button>`;
+}
+// Étiquette « Partagé avec … » (vue de celui qui partage)
+function myQcmShareTag(qcm) {
+  if (!canShareQcms()) return '';
+  const by = qcmSharerId();
+  const mine = (Array.isArray(qcm.sharedWith) ? qcm.sharedWith : []).filter(sh => sh.by === by);
+  if (!mine.length) return '';
+  let txt;
+  if (mine.some(sh => sh.userId === '*')) txt = role === 'admin' ? 'Partagé avec tous les utilisateurs' : 'Partagé avec tous vos abonnés';
+  else {
+    const aud = new Set(qcmShareAudience().map(u => u.id));
+    const n = mine.filter(sh => aud.has(sh.userId)).length;
+    if (!n) return '';
+    txt = `Partagé avec ${n} ${role === 'admin' ? 'utilisateur' : 'abonné'}${n > 1 ? 's' : ''}`;
+  }
+  return `<div><span class="qcm-share-tag">${SHARE_ICON_SM}${txt}</span></div>`;
+}
+// Étiquette « Partagé par … » (vue de l'utilisateur qui reçoit)
+function receivedQcmShareTag(qcm) {
+  if (role !== 'user' || !currentProfile) return '';
+  if (qcm.ownerId && isLinkedToCreator(currentProfile.id, qcm.ownerId)) return '';
+  if (Array.isArray(currentProfile.allowedQcmIds) && currentProfile.allowedQcmIds.includes(qcm.id)) return '';
+  const g = qcmShareGrant(qcm, currentProfile.id);
+  if (!g) return '';
+  const name = g.by === 'admin' ? 'l’administrateur' : (profileName(g.by) || g.byName || 'un créateur');
+  return `<div><span class="qcm-share-tag">${SHARE_ICON_SM}Partagé par ${escapeHtml(name)}</span></div>`;
+}
+
+function toggleQcmSelection(id, checked) {
+  if (checked) selectedQcmIds.add(id); else selectedQcmIds.delete(id);
+  updateQcmShareBar();
+}
+function toggleAllQcmSelection(containerId, checked) {
+  document.querySelectorAll(`#${containerId} .qcm-select-check`).forEach(cb => {
+    cb.checked = checked;
+    const id = Number(cb.value);
+    if (checked) selectedQcmIds.add(id); else selectedQcmIds.delete(id);
+  });
+  updateQcmShareBar();
+}
+// Ne garde dans la sélection que des QCM qui existent encore
+function pruneQcmSelection() {
+  const ids = new Set(getQCMs().map(q => q.id));
+  selectedQcmIds.forEach(id => { if (!ids.has(id)) selectedQcmIds.delete(id); });
+}
+function updateQcmShareBar() {
+  const n = selectedQcmIds.size, allowed = canShareQcms();
+  document.querySelectorAll('.qcm-share-tools').forEach(t => t.classList.toggle('hidden', !allowed));
+  document.querySelectorAll('.qcm-share-count').forEach(el => { el.textContent = n; });
+  document.querySelectorAll('.qcm-share-btn').forEach(b => { b.disabled = n === 0; });
+  document.querySelectorAll('.qcm-select-all-check').forEach(all => {
+    const boxes = Array.from(document.querySelectorAll(`#${all.dataset.container} .qcm-select-check`));
+    const nChecked = boxes.filter(b => b.checked).length;
+    all.checked = boxes.length > 0 && nChecked === boxes.length;
+    all.indeterminate = nChecked > 0 && nChecked < boxes.length;
+    all.disabled = !boxes.length;
+  });
+}
+
+function openQcmShareModal(singleId) {
+  if (!canShareQcms()) return;
+  const wanted = singleId != null ? [singleId] : Array.from(selectedQcmIds);
+  const qcms = getQCMs().filter(q => wanted.includes(q.id));
+  if (!qcms.length) return;
+  qcmShareModalIds = qcms.map(q => q.id);
+  hide('qcmShareModalError');
+  const isAdmin = role === 'admin', n = qcms.length, by = qcmSharerId();
+
+  $('qcmShareModalCount').textContent = n === 1 ? '1 QCM' : `${n} QCM`;
+  $('qcmShareModalSub').textContent = isAdmin
+    ? `Donnez l'accès à ${n > 1 ? 'ces QCM' : 'ce QCM'} aux utilisateurs : ${n > 1 ? 'ils apparaîtront' : 'il apparaîtra'} dans leur onglet « QCM ».`
+    : `Donnez l'accès à ${n > 1 ? 'ces QCM' : 'ce QCM'} à vos abonnés : ${n > 1 ? 'ils apparaîtront' : 'il apparaîtra'} dans leur onglet « QCM ».`;
+  const shown = qcms.slice(0, 4).map(q => '« ' + escapeHtml(q.title) + ' »').join(', ');
+  $('qcmShareTitles').innerHTML = shown + (n > 4 ? ` et ${n - 4} autre${n - 4 > 1 ? 's' : ''}` : '');
+  $('qcmShareAllLabel').textContent = isAdmin ? 'Tous les utilisateurs' : 'Tous mes abonnés';
+  $('qcmShareAllHint').textContent = isAdmin ? 'Y compris les profils utilisateur créés plus tard' : 'Y compris ceux qui s’abonneront plus tard';
+  $('qcmShareSelLabel').textContent = isAdmin ? 'Uniquement les utilisateurs cochés' : 'Uniquement les abonnés cochés';
+  $('qcmShareListTitle').textContent = isAdmin ? 'Utilisateurs' : 'Mes abonnés';
+
+  // Note : les abonnés d'un créateur ont déjà accès à ses propres QCM via leur abonnement
+  const own = !isAdmin ? qcms.filter(q => q.ownerId === currentProfile.id).length : 0;
+  if (own) {
+    $('qcmShareNote').textContent = own === n
+      ? 'Vos abonnés ont déjà accès à vos propres QCM grâce à leur abonnement. Le partage sert surtout pour les QCM d’autres créateurs.'
+      : `${own} de ces QCM vous appartien${own > 1 ? 'nent' : 't'} : vos abonnés y ont déjà accès grâce à leur abonnement.`;
+    show('qcmShareNote');
+  } else hide('qcmShareNote');
+
+  // Mode initial : « tous » si chaque QCM est déjà partagé avec tous, « cochés » s'il existe des partages ciblés
+  const mineOf = q => (Array.isArray(q.sharedWith) ? q.sharedWith : []).filter(sh => sh.by === by);
+  const allStar = qcms.every(q => mineOf(q).some(sh => sh.userId === '*'));
+  const anyTargeted = qcms.some(q => mineOf(q).some(sh => sh.userId !== '*'));
+  const mode = allStar ? 'all' : (anyTargeted ? 'selected' : 'all');
+  document.querySelectorAll('input[name="qcmShareMode"]').forEach(r => { r.checked = r.value === mode; });
+
+  renderQcmShareUserList(qcms);
+  onQcmShareModeChange();
+  show('qcmShareModal');
+}
+function closeQcmShareModal() { hide('qcmShareModal'); qcmShareModalIds = []; }
+
+function renderQcmShareUserList(qcms) {
+  const el = $('qcmShareUserList');
+  const audience = qcmShareAudience();
+  $('qcmShareCheckAll').checked = false;
+  $('qcmShareCheckAll').disabled = !audience.length;
+  if (!audience.length) {
+    el.innerHTML = `<div style="font-size:12px;color:var(--text3)">${role === 'admin'
+      ? 'Aucun profil utilisateur pour l’instant.'
+      : 'Vous n’avez pas encore d’abonné. Avec « Tous mes abonnés », vos futurs abonnés auront accès à ce(s) QCM dès que vous accepterez leur demande.'}</div>`;
+    return;
+  }
+  el.innerHTML = audience.map(u => {
+    const n = qcms.filter(q => sharedByMe(q, u.id)).length;
+    // Pré-coché si l'utilisateur a déjà un partage ciblé (pas « * ») sur tous les QCM sélectionnés
+    const explicit = qcms.every(q => (q.sharedWith || []).some(sh => sh.by === qcmSharerId() && sh.userId === u.id));
+    const status = n === qcms.length ? '<span class="link-status accepted" style="font-size:10px;padding:1px 7px">accès partagé</span>'
+                 : n ? `<span class="link-status pending" style="font-size:10px;padding:1px 7px">${n}/${qcms.length} QCM</span>` : '';
+    return `<label class="qs-user">
+      <input type="checkbox" class="qs-user-check" value="${escapeHtml(u.id)}" ${explicit ? 'checked' : ''}>
+      <span class="link-avatar" style="width:24px;height:24px;font-size:10px;flex-shrink:0">${initials(u.name)}</span>
+      <span style="flex:1">${escapeHtml(u.name)}</span>${status}
+    </label>`;
+  }).join('');
+}
+function onQcmShareModeChange() {
+  const mode = (document.querySelector('input[name="qcmShareMode"]:checked') || {}).value;
+  const disabled = mode !== 'selected';
+  $('qcmShareUserList').classList.toggle('disabled', disabled);
+  $('qcmShareCheckAll').closest('label').style.visibility = disabled ? 'hidden' : 'visible';
+  hide('qcmShareModalError');
+}
+
+// remove = false → donner l'accès ; remove = true → retirer l'accès que J'AI partagé
+async function applyQcmShare(remove) {
+  if (!canShareQcms() || !qcmShareModalIds.length) return;
+  const mode = (document.querySelector('input[name="qcmShareMode"]:checked') || {}).value || 'all';
+  const picked = Array.from(document.querySelectorAll('.qs-user-check:checked')).map(c => c.value);
+  if (mode === 'selected' && !picked.length) { show('qcmShareModalError'); return; }
+  hide('qcmShareModalError');
+  const isAdmin = role === 'admin';
+  const who = mode === 'all' ? (isAdmin ? 'tous les utilisateurs' : 'tous vos abonnés') : `${picked.length} ${isAdmin ? 'utilisateur' : 'abonné'}${picked.length > 1 ? 's' : ''}`;
+  if (remove && !confirm(`Retirer l'accès partagé à ${who} ?`)) return;
+
+  await freshSync();
+  const by = qcmSharerId(), byName = qcmSharerName(), at = nowLabel();
+  const audienceIds = qcmShareAudience().map(u => u.id);
+  const ids = new Set(qcmShareModalIds);
+  const qcms = getQCMs();
+  let changed = 0;
+  qcms.forEach(q => {
+    if (!ids.has(q.id)) return;
+    const before = Array.isArray(q.sharedWith) ? q.sharedWith : [];
+    const others = before.filter(sh => sh.by !== by);
+    const mine = before.filter(sh => sh.by === by);
+    const hasStar = mine.some(sh => sh.userId === '*');
+    let next;
+    if (!remove) {
+      if (mode === 'all') next = hasStar ? mine.filter(sh => sh.userId === '*') : [{ userId: '*', by, byName, at }];
+      else {
+        next = mine.slice();
+        picked.forEach(uid => { if (!next.some(sh => sh.userId === uid)) next.push({ userId: uid, by, byName, at }); });
+      }
+    } else {
+      if (mode === 'all') next = [];
+      else if (hasStar) // « tous » moins les personnes décochées → partages ciblés pour les autres
+        next = audienceIds.filter(uid => !picked.includes(uid)).map(uid => ({ userId: uid, by, byName, at }));
+      else next = mine.filter(sh => !picked.includes(sh.userId));
+    }
+    const merged = others.concat(next);
+    if (JSON.stringify(merged) !== JSON.stringify(before)) {
+      changed++;
+      if (merged.length) q.sharedWith = merged; else delete q.sharedWith;
+    }
+  });
+  const n = qcmShareModalIds.length;
+  // Sauvegarde tolérante : la modification est déjà enregistrée localement et mise en file d'attente
+  // même si Firebase est momentanément injoignable (même logique que saveLinksSafe).
+  let syncOk = true;
+  if (changed) { try { await saveQCMs(qcms); } catch(e) { syncOk = false; } }
+  closeQcmShareModal();
+  selectedQcmIds.clear();
+  if (role === 'admin' || !$('adminManage').classList.contains('hidden')) renderManage();
+  if (!$('userQuiz').classList.contains('hidden')) renderQuizList();
+  updateQcmShareBar();
+  if (!syncOk) showToast(lastSyncError || 'Partage enregistré localement, en attente de synchronisation.');
+  else if (!changed) showToast(remove ? 'Aucun accès partagé à retirer.' : 'Ces QCM étaient déjà partagés ainsi.');
+  else showToast(remove
+    ? `Accès retiré pour ${who}.`
+    : `${n > 1 ? n + ' QCM partagés' : 'QCM partagé'} avec ${who}.`);
 }
 
 // ─── Mon compte (changement de mot de passe créateur / utilisateur) ──────────
@@ -2805,6 +3131,8 @@ function renderQuizList() {
   const all = getQCMs();
   const qcms = all.filter(q => canUseQcm(q));
   const el = $('quizList');
+  $('quizShareHead').classList.toggle('hidden', !(role === 'creator' && qcms.length));
+  pruneQcmSelection();
   if (!qcms.length) {
     const msg = role === 'user'
       ? "Aucun QCM disponible pour l'instant. Abonnez-vous à un créateur depuis l'onglet « Créateurs », ou contactez l'administrateur."
@@ -2812,18 +3140,25 @@ function renderQuizList() {
     el.innerHTML = `<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>${msg}</div>`;
     return;
   }
+  const sharer = role === 'creator';
   el.innerHTML = qcms.map(qcm=>`
     <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-      <div style="flex:1">
+      ${sharer ? qcmSelectCheckbox(qcm) : ''}
+      <div style="flex:1;min-width:160px">
         <div style="font-weight:600;margin-bottom:4px">${qcm.title}</div>
-        <div style="font-size:12px;color:var(--text2)">${qcm.questions.length} question${qcm.questions.length>1?'s':''}${qcm.duration?' · '+qcm.duration+' min':''} · ${qcm.createdAt}</div>
+        <div style="font-size:12px;color:var(--text2)">${qcm.questions.length} question${qcm.questions.length>1?'s':''}${qcm.duration?' · '+qcm.duration+' min':''} · ${qcm.createdAt}${sharer ? ' · Par '+escapeHtml(ownerLabel(qcm)) : ''}</div>
         ${qcm.desc?`<div style="font-size:12px;color:var(--text3);margin-top:4px">${qcm.desc}</div>`:''}
+        ${sharer ? myQcmShareTag(qcm) : receivedQcmShareTag(qcm)}
       </div>
-      <button class="btn btn-primary" onclick="startQuiz(${qcm.id})">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-        Commencer
-      </button>
+      <div class="btn-group">
+        ${sharer ? qcmRowShareButton(qcm) : ''}
+        <button class="btn btn-primary" onclick="startQuiz(${qcm.id})">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          Commencer
+        </button>
+      </div>
     </div>`).join('');
+  updateQcmShareBar();
 }
 
 // ─── Quiz taking ──────────────────────────────────────────────────────────────
